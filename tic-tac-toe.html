@@ -1,0 +1,451 @@
+<title>Noughts & Crosses</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one centred sheet of squared paper — board, scoreboard tallies, and controls stacked */
+  :root {
+    --paper: #eef3f7;
+    --grid: #c9d8e6;
+    --ink: #1d2a3a;
+    --muted: #5d6f84;
+    --x: #c2412d;      /* red ink for crosses */
+    --o: #2456a6;      /* blue ink for noughts */
+    --line: #1d2a3a;
+    --chip: #ffffff;
+    --chip-border: #b7c7d8;
+    --win: #e9b949;
+    --f-hand: "Kalam", "Comic Sans MS", cursive;
+    --f-head: "Space Grotesk", system-ui, sans-serif;
+    --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #121a24; --grid: #1f2c3b; --ink: #e3ebf3; --muted: #8fa2b8;
+      --x: #ff7a62; --o: #74a7ff; --line: #c9d6e4; --chip: #1a2533; --chip-border: #2d3e52; --win: #e9b949;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #121a24; --grid: #1f2c3b; --ink: #e3ebf3; --muted: #8fa2b8;
+    --x: #ff7a62; --o: #74a7ff; --line: #c9d6e4; --chip: #1a2533; --chip-border: #2d3e52; --win: #e9b949;
+    color-scheme: dark;
+  }
+
+  html, body { min-height: 100%; }
+  body {
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--ink);
+    font-family: var(--f-head);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 40px;
+  }
+  main { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+
+  header { display: flex; flex-direction: column; gap: 4px; }
+  h1 { margin: 0; font-family: var(--f-hand); font-weight: 700; font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.05; text-wrap: balance; }
+  h1 .x { color: var(--x); } h1 .o { color: var(--o); }
+  .sub { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; }
+  .seg { display: inline-flex; border: 1.5px solid var(--chip-border); border-radius: 999px; background: var(--chip); padding: 3px; }
+  .seg button {
+    font: 500 0.85rem var(--f-head); color: var(--muted); background: none; border: 0; border-radius: 999px;
+    padding: 6px 12px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .seg button:focus-visible, .cell:focus-visible, .action:focus-visible { outline: 2.5px solid var(--o); outline-offset: 2px; }
+
+  .scores { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .score { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-bottom: 2px solid transparent; }
+  .score.turn { border-bottom-color: currentColor; }
+  .score .who { font-family: var(--f-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .score.sx { color: var(--x); } .score.so { color: var(--o); } .score.sd { color: var(--muted); }
+  .tally { font-family: var(--f-hand); font-size: 1.5rem; line-height: 1.2; min-height: 1.8rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tally svg { width: 30px; height: 24px; }
+  .tally .n { font-family: var(--f-mono); font-size: 0.8rem; color: var(--muted); }
+
+  .board-wrap { --n: 3; position: relative; width: 100%; max-width: 100%; aspect-ratio: 1; }
+  .board { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); }
+  .cell {
+    background: none; border: 0; padding: 12%; cursor: pointer; position: relative; color: var(--ink);
+    border-radius: 6px;
+  }
+  .cell:hover:not(:disabled) { background: color-mix(in srgb, var(--grid) 45%, transparent); }
+  .cell:disabled { cursor: default; }
+  .cell svg { width: 100%; height: 100%; overflow: visible; }
+  .cell path, .cell circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .cell .mx { stroke: var(--x); }
+  .cell .mo { stroke: var(--o); }
+  .draw { stroke-dasharray: 300; stroke-dashoffset: 300; animation: draw 0.32s ease-out forwards; }
+  .draw.d2 { animation-delay: 0.16s; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .cell.dim { opacity: 0.35; transition: opacity 0.3s; }
+
+  .lines, .strike { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .lines path { stroke: var(--line); stroke-width: 1.6; fill: none; stroke-linecap: round; }
+  .strike path { stroke: var(--win); stroke-width: 3.2; fill: none; stroke-linecap: round; opacity: 0.9;
+    stroke-dasharray: 160; stroke-dashoffset: 160; animation: draw 0.45s 0.25s ease-out forwards; }
+
+  .status { font-family: var(--f-hand); font-size: 1.45rem; min-height: 2.2rem; text-align: center; }
+  .status .x { color: var(--x); } .status .o { color: var(--o); }
+
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .action {
+    font: 700 0.95rem var(--f-head); padding: 10px 20px; border-radius: 999px; cursor: pointer;
+    border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper);
+  }
+  .action.ghost { background: var(--chip); color: var(--ink); border-color: var(--chip-border); }
+  .hint { font-family: var(--f-mono); font-size: 0.72rem; color: var(--muted); text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .draw, .strike path { animation: none; stroke-dashoffset: 0; }
+  }
+</style>
+
+<main>
+  <header>
+    <h1>Noughts <span class="x">&amp;</span> <span class="o">Crosses</span></h1>
+    <div class="sub" id="sub">Three in a row wins</div>
+  </header>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Opponent">
+      <button id="mode-cpu" data-mode="cpu" aria-pressed="true">vs Computer</button>
+      <button id="mode-2p" data-mode="2p" aria-pressed="false">2 Players</button>
+    </div>
+    <div class="seg" role="group" aria-label="Difficulty" id="diff-group">
+      <button id="diff-easy" data-diff="easy" aria-pressed="false">Easy</button>
+      <button id="diff-hard" data-diff="hard" aria-pressed="true">Unbeatable</button>
+    </div>
+    <div class="seg" role="group" aria-label="Board size">
+      <button data-size="3" aria-pressed="true">3×3</button>
+      <button data-size="4" aria-pressed="false">4×4</button>
+      <button data-size="5" aria-pressed="false">5×5</button>
+    </div>
+  </div>
+
+  <div class="scores">
+    <div class="score sx" id="score-x"><span class="who" id="label-x">You · X</span><div class="tally" id="tally-x"></div></div>
+    <div class="score sd" id="score-d"><span class="who">Draws</span><div class="tally" id="tally-d"></div></div>
+    <div class="score so" id="score-o"><span class="who" id="label-o">Computer · O</span><div class="tally" id="tally-o"></div></div>
+  </div>
+
+  <div class="board-wrap">
+    <svg class="lines" id="lines" viewBox="0 0 300 300" aria-hidden="true"></svg>
+    <div class="board" id="board" role="grid" aria-label="Board"></div>
+    <svg class="strike" id="strike" viewBox="0 0 300 300" aria-hidden="true"></svg>
+  </div>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="actions">
+    <button class="action" id="new-round">New round</button>
+    <button class="action ghost" id="reset-score">Reset score</button>
+  </div>
+  <div class="hint" id="hint">Keys 1–9 place a mark (like a phone keypad, top-left is 1)</div>
+</main>
+
+<script>
+(function () {
+  // Board size → how many in a row are needed to win
+  const SIZES = { 3: 3, 4: 4, 5: 4 };
+  const WORDS = { 3: 'Three', 4: 'Four', 5: 'Five' };
+
+  // Every run of k cells in a row, column or diagonal on an n×n board (row-major indices)
+  function makeLines(n, k) {
+    const out = [];
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];   // → ↓ ↘ ↙
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const [dr, dc] of dirs) {
+      const er = r + (k - 1) * dr, ec = c + (k - 1) * dc;
+      if (er < 0 || er >= n || ec < 0 || ec >= n) continue;
+      const line = [];
+      for (let s = 0; s < k; s++) line.push((r + s * dr) * n + (c + s * dc));
+      out.push(line);
+    }
+    return out;
+  }
+
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const strikeEl = document.getElementById('strike');
+  const linesEl = document.getElementById('lines');
+
+  let state = { mode: 'cpu', diff: 'hard', size: 3, board: Array(9).fill(null), turn: 'X', starter: 'X',
+                over: false, score: { X: 0, O: 0, D: 0 } };
+  let cpuTimer = null;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('nc-prefs') || 'null');
+    if (saved) {
+      state.mode = saved.mode || state.mode; state.diff = saved.diff || state.diff;
+      if (SIZES[saved.size]) { state.size = saved.size; state.board = Array(saved.size * saved.size).fill(null); }
+      if (saved.score) state.score = saved.score;
+    }
+  } catch (e) {}
+  const hotData = window.claude && window.claude.hot && window.claude.hot.data;
+  if (hotData && hotData.board) {
+    const hs = SIZES[hotData.size] ? hotData.size : 3;
+    if (hotData.board.length === hs * hs) state = Object.assign(state, hotData, { size: hs });
+  }
+
+  let LINES = makeLines(state.size, SIZES[state.size]);
+
+  function save() {
+    try { localStorage.setItem('nc-prefs', JSON.stringify({ mode: state.mode, diff: state.diff, size: state.size, score: state.score })); } catch (e) {}
+  }
+
+  // Hand-drawn grid lines: the original four strokes for 3×3, generated wobbly strokes otherwise
+  function gridLinesSVG(n) {
+    if (n === 3) return '<path d="M101 8 C 99 110, 102 200, 100 292" /><path d="M200 6 C 202 100, 198 210, 201 294" />' +
+                        '<path d="M8 100 C 110 102, 200 98, 292 101" /><path d="M6 199 C 100 201, 210 197, 294 200" />';
+    let s = '';
+    for (let i = 1; i < n; i++) {
+      const p = Math.round(i * 300 / n), w = i % 2 ? 2 : -2;
+      s += `<path d="M${p + w / 2} 8 C ${p - w} 110, ${p + w} 200, ${p} 292" />`;
+      s += `<path d="M8 ${p} C 110 ${p + w}, 200 ${p - w}, 292 ${p + w / 2}" />`;
+    }
+    return s;
+  }
+
+  // Build (or rebuild) the cells for the current size
+  let cells = [];
+  function buildCells() {
+    const n = state.size;
+    boardEl.innerHTML = ''; cells = [];
+    boardEl.parentElement.style.setProperty('--n', n);
+    linesEl.innerHTML = gridLinesSVG(n);
+    for (let i = 0; i < n * n; i++) {
+      const b = document.createElement('button');
+      b.className = 'cell'; b.id = 'cell-' + i; b.setAttribute('role', 'gridcell');
+      b.setAttribute('aria-label', 'Square ' + (i + 1) + ', empty');
+      b.addEventListener('click', () => humanMove(i));
+      boardEl.appendChild(b); cells.push(b);
+    }
+  }
+  buildCells();
+
+  function winner(bd) {
+    for (const l of LINES) { const p = bd[l[0]]; if (p && l.every(i => bd[i] === p)) return { p, line: l }; }
+    if (bd.every(Boolean)) return { p: 'D' };
+    return null;
+  }
+
+  function markSVG(p) {
+    return p === 'X'
+      ? '<svg viewBox="0 0 100 100"><path class="mx draw" d="M18 16 C 40 40, 62 60, 84 85"/><path class="mx draw d2" d="M83 15 C 60 38, 40 62, 16 84"/></svg>'
+      : '<svg viewBox="0 0 100 100"><path class="mo draw" d="M52 14 C 22 12, 12 40, 16 58 C 21 82, 50 90, 70 80 C 90 68, 88 34, 70 20 C 62 14, 54 13, 47 16"/></svg>';
+  }
+
+  function render(newIdx) {
+    state.board.forEach((p, i) => {
+      const c = cells[i];
+      if (i === newIdx || (p && !c.firstChild)) c.innerHTML = markSVG(p);
+      if (!p) c.innerHTML = '';
+      c.disabled = !!p || state.over || (state.mode === 'cpu' && state.turn === 'O');
+      c.setAttribute('aria-label', 'Square ' + (i + 1) + ', ' + (p ? p : 'empty'));
+      c.classList.remove('dim');
+    });
+    const w = winner(state.board);
+    strikeEl.innerHTML = '';
+    if (w && w.line) {
+      cells.forEach((c, i) => { if (!w.line.includes(i)) c.classList.add('dim'); });
+      const n = state.size, cs = 300 / n;
+      const pt = i => [ (i % n) * cs + cs / 2, Math.floor(i / n) * cs + cs / 2 ];
+      const [x1,y1] = pt(w.line[0]), [x2,y2] = pt(w.line[w.line.length - 1]);
+      const dx = (x2 - x1) * 0.18, dy = (y2 - y1) * 0.18;
+      strikeEl.innerHTML = `<path d="M${x1-dx} ${y1-dy} L${x2+dx} ${y2+dy}" style="stroke-dasharray:${Math.hypot(x2-x1+2*dx,y2-y1+2*dy)+5};stroke-dashoffset:${Math.hypot(x2-x1+2*dx,y2-y1+2*dy)+5}"/>`;
+    }
+    document.getElementById('sub').textContent = WORDS[SIZES[state.size]] + ' in a row wins';
+    document.getElementById('hint').textContent = state.size === 3
+      ? 'Keys 1–9 place a mark (like a phone keypad, top-left is 1)'
+      : 'Tab to a square and press Enter to place a mark · N for a new round';
+    renderStatus(w);
+    renderScores();
+    renderControls();
+  }
+
+  function name(p) {
+    if (state.mode === 'cpu') return p === 'X' ? 'You' : 'Computer';
+    return 'Player ' + p;
+  }
+  function span(p, txt) { return `<span class="${p.toLowerCase()}">${txt}</span>`; }
+
+  function renderStatus(w) {
+    if (w && w.p === 'D') statusEl.innerHTML = "It's a draw.";
+    else if (w) statusEl.innerHTML = state.mode === 'cpu'
+      ? (w.p === 'X' ? span('X', 'You win!') : span('O', 'The computer wins.'))
+      : span(w.p, name(w.p) + ' wins!');
+    else if (state.mode === 'cpu') statusEl.innerHTML = state.turn === 'X' ? span('X', 'Your move') : span('O', 'Computer is thinking…');
+    else statusEl.innerHTML = span(state.turn, name(state.turn) + "'s move");
+  }
+
+  function tallySVG(n) {
+    // groups of five gate tallies
+    let out = '';
+    const groups = Math.floor(n / 5), rest = n % 5;
+    const group = k => {
+      let s = '<svg viewBox="0 0 30 24" aria-hidden="true">';
+      for (let i = 0; i < Math.min(k, 4); i++) s += `<path d="M${4 + i*6} 3 L${3 + i*6} 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>`;
+      if (k === 5) s += '<path d="M1 17 L26 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>';
+      return s + '</svg>';
+    };
+    const shownGroups = Math.min(groups, 3);
+    for (let g = 0; g < shownGroups; g++) out += group(5);
+    if (groups <= 3 && rest) out += group(rest);
+    if (n === 0) out = '<span class="n">0</span>';
+    else if (n > 15) out += `<span class="n">${n}</span>`;
+    return out;
+  }
+
+  function renderScores() {
+    document.getElementById('tally-x').innerHTML = tallySVG(state.score.X);
+    document.getElementById('tally-o').innerHTML = tallySVG(state.score.O);
+    document.getElementById('tally-d').innerHTML = tallySVG(state.score.D);
+    document.getElementById('label-x').textContent = (state.mode === 'cpu' ? 'You' : 'Player') + ' · X';
+    document.getElementById('label-o').textContent = (state.mode === 'cpu' ? 'Computer' : 'Player') + ' · O';
+    document.getElementById('score-x').classList.toggle('turn', !state.over && state.turn === 'X');
+    document.getElementById('score-o').classList.toggle('turn', !state.over && state.turn === 'O');
+  }
+
+  function renderControls() {
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+    document.querySelectorAll('[data-diff]').forEach(b => b.setAttribute('aria-pressed', b.dataset.diff === state.diff));
+    document.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.size === state.size));
+    document.getElementById('diff-hard').textContent = state.size === 3 ? 'Unbeatable' : 'Hard';
+    document.getElementById('diff-group').hidden = state.mode !== 'cpu';
+  }
+
+  function place(i) {
+    if (state.over || state.board[i]) return;
+    state.board[i] = state.turn;
+    const w = winner(state.board);
+    if (w) { state.over = true; state.score[w.p] += 1; save(); }
+    else state.turn = state.turn === 'X' ? 'O' : 'X';
+    render(i);
+    if (!state.over && state.mode === 'cpu' && state.turn === 'O') scheduleCpu();
+  }
+
+  function humanMove(i) {
+    if (state.mode === 'cpu' && state.turn === 'O') return;
+    place(i);
+  }
+
+  // Search depth per size: 3×3 is solved exactly; bigger boards are depth-limited
+  const DEPTH = { 3: Infinity, 4: 6, 5: 4 };
+  const WIN = 1e6;
+
+  // Cell indices, centre-first (natural order on 3×3 so classic play is unchanged)
+  function moveOrder(n) {
+    const idx = [...Array(n * n).keys()];
+    if (n === 3) return idx;
+    const c = (n - 1) / 2, d = i => Math.abs(i % n - c) + Math.abs(Math.floor(i / n) - c);
+    return idx.sort((a, b) => d(a) - d(b));
+  }
+
+  // Score a non-terminal position from O's point of view
+  function heuristic(bd) {
+    let s = 0;
+    for (const l of LINES) {
+      let o = 0, x = 0;
+      for (const i of l) { if (bd[i] === 'O') o++; else if (bd[i] === 'X') x++; }
+      if (o && !x) s += 10 ** o; else if (x && !o) s -= 10 ** x;
+    }
+    return s;
+  }
+
+  // Alpha-beta minimax: O maximises, X minimises
+  function search(bd, player, depth, alpha, beta, maxDepth, order) {
+    const w = winner(bd);
+    if (w) return { score: w.p === 'O' ? WIN - depth : w.p === 'X' ? depth - WIN : 0 };
+    if (depth >= maxDepth) return { score: heuristic(bd) };
+    let best = { score: player === 'O' ? -Infinity : Infinity, idx: -1 };
+    for (const i of order) {
+      if (bd[i]) continue;
+      bd[i] = player;
+      const r = search(bd, player === 'O' ? 'X' : 'O', depth + 1, alpha, beta, maxDepth, order);
+      bd[i] = null;
+      if (player === 'O') { if (r.score > best.score) best = { score: r.score, idx: i }; alpha = Math.max(alpha, r.score); }
+      else { if (r.score < best.score) best = { score: r.score, idx: i }; beta = Math.min(beta, r.score); }
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+
+  // An empty cell that completes a line for player p, or -1
+  function finishingMove(bd, p) {
+    for (let i = 0; i < bd.length; i++) {
+      if (bd[i]) continue;
+      bd[i] = p; const w = winner(bd); bd[i] = null;
+      if (w && w.p === p) return i;
+    }
+    return -1;
+  }
+
+  function cpuPick() {
+    const n = state.size, bd = state.board.slice();
+    const empty = bd.map((p, i) => p ? -1 : i).filter(i => i >= 0);
+    if (state.diff === 'easy' && Math.random() < 0.6) return empty[Math.floor(Math.random() * empty.length)];
+    if (empty.length === n * n) {
+      if (n === 3) return [0, 2, 4, 6, 8][Math.floor(Math.random() * 5)];
+      const c = (n - 1) / 2, centre = empty.filter(i => Math.abs(i % n - c) <= 0.5 && Math.abs(Math.floor(i / n) - c) <= 0.5);
+      return centre[Math.floor(Math.random() * centre.length)];
+    }
+    if (n > 3) {
+      const win = finishingMove(bd, 'O'); if (win >= 0) return win;
+      const block = finishingMove(bd, 'X'); if (block >= 0) return block;
+    }
+    return search(bd, 'O', 0, -Infinity, Infinity, DEPTH[n], moveOrder(n)).idx;
+  }
+
+  function scheduleCpu() {
+    clearTimeout(cpuTimer);
+    cpuTimer = setTimeout(() => { if (!state.over && state.mode === 'cpu' && state.turn === 'O') place(cpuPick()); }, 450);
+  }
+
+  function newRound() {
+    clearTimeout(cpuTimer);
+    state.starter = state.starter === 'X' ? 'O' : 'X';   // alternate who opens
+    state.board = Array(state.size * state.size).fill(null);
+    state.turn = state.starter; state.over = false;
+    cells.forEach(c => c.innerHTML = '');
+    render();
+    if (state.mode === 'cpu' && state.turn === 'O') scheduleCpu();
+  }
+
+  document.getElementById('new-round').addEventListener('click', newRound);
+  document.getElementById('reset-score').addEventListener('click', () => {
+    state.score = { X: 0, O: 0, D: 0 }; save(); render();
+  });
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+    if (state.mode === b.dataset.mode) return;
+    state.mode = b.dataset.mode; state.score = { X: 0, O: 0, D: 0 }; state.starter = 'O'; save(); newRound();
+  }));
+  document.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => {
+    state.diff = b.dataset.diff; save(); renderControls();
+  }));
+  document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {
+    const n = +b.dataset.size;
+    if (state.size === n) return;
+    state.size = n; LINES = makeLines(n, SIZES[n]);
+    state.score = { X: 0, O: 0, D: 0 }; state.starter = 'O'; save();
+    buildCells(); newRound();
+  }));
+  document.addEventListener('keydown', e => {
+    if (state.size === 3 && e.key >= '1' && e.key <= '9' && !e.metaKey && !e.ctrlKey && !e.altKey) humanMove(+e.key - 1);
+    if (e.key === 'n' || e.key === 'N') newRound();
+  });
+
+  if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
+    window.claude.hot.snapshot(() => ({ board: state.board, turn: state.turn, starter: state.starter, over: state.over, score: state.score, mode: state.mode, diff: state.diff, size: state.size }));
+  }
+
+  render();
+  if (!state.over && state.mode === 'cpu' && state.turn === 'O') scheduleCpu();
+})();
+</script>
