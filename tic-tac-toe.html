@@ -15,6 +15,9 @@
     --chip: #ffffff;
     --chip-border: #b7c7d8;
     --win: #e9b949;
+    --c-orange: #d0701a; /* extra marker colours for the title */
+    --c-green: #2e8a4b;
+    --c-purple: #7a46b8;
     --f-hand: "Kalam", "Comic Sans MS", cursive;
     --f-head: "Space Grotesk", system-ui, sans-serif;
     --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
@@ -23,12 +26,14 @@
     :root:not([data-theme="light"]) {
       --paper: #121a24; --grid: #1f2c3b; --ink: #e3ebf3; --muted: #8fa2b8;
       --x: #ff7a62; --o: #74a7ff; --line: #c9d6e4; --chip: #1a2533; --chip-border: #2d3e52; --win: #e9b949;
+      --c-orange: #ffb04d; --c-green: #6fd08c; --c-purple: #c39bff;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
     --paper: #121a24; --grid: #1f2c3b; --ink: #e3ebf3; --muted: #8fa2b8;
     --x: #ff7a62; --o: #74a7ff; --line: #c9d6e4; --chip: #1a2533; --chip-border: #2d3e52; --win: #e9b949;
+    --c-orange: #ffb04d; --c-green: #6fd08c; --c-purple: #c39bff;
     color-scheme: dark;
   }
 
@@ -50,6 +55,12 @@
   header { display: flex; flex-direction: column; gap: 4px; }
   h1 { margin: 0; font-family: var(--f-hand); font-weight: 700; font-size: clamp(2rem, 7vw, 2.6rem); line-height: 1.05; text-wrap: balance; }
   h1 .x { color: var(--x); } h1 .o { color: var(--o); }
+  h1 .w { white-space: nowrap; }
+  h1 .w span { display: inline-block; transform: rotate(-4deg) translateY(1px); }
+  h1 .w span:nth-child(even) { transform: rotate(5deg) translateY(-2px); }
+  h1 .c1 { color: var(--x); } h1 .c2 { color: var(--c-orange); } h1 .c3 { color: var(--c-green); }
+  h1 .c4 { color: var(--o); } h1 .c5 { color: var(--c-purple); }
+  h1 .amp { color: var(--win); display: inline-block; transform: rotate(-8deg) scale(1.15); }
   .sub { font-family: var(--f-mono); font-size: 0.78rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
 
   .controls { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -110,7 +121,7 @@
 
 <main>
   <header>
-    <h1>Noughts <span class="x">&amp;</span> <span class="o">Crosses</span></h1>
+    <h1 aria-label="Noughts &amp; Crosses"><span aria-hidden="true"><span class="w"><span class="c1">N</span><span class="c2">o</span><span class="c3">u</span><span class="c4">g</span><span class="c5">h</span><span class="c1">t</span><span class="c2">s</span></span> <span class="amp">&amp;</span> <span class="w"><span class="c3">C</span><span class="c4">r</span><span class="c5">o</span><span class="c1">s</span><span class="c2">s</span><span class="c3">e</span><span class="c4">s</span></span></span></h1>
     <div class="sub" id="sub">Three in a row wins</div>
   </header>
 
